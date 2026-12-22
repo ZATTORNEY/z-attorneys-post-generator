@@ -3,135 +3,247 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Z Attorneys Post Generator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z Attorneys AI Post Generator</title>
 <style>
-body{font-family:Arial,sans-serif;background:#f2f5f8;color:#172b45;margin:0;padding:18px}
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#edf1f5;color:#17365d;margin:0;padding:15px}
 main{max-width:650px;margin:auto;background:white;padding:20px;border-radius:14px}
-h2{color:#17365d;text-align:center}
-label{display:block;margin-top:15px;font-weight:bold}
-input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin-top:6px;border:1px solid #ccd3dc;border-radius:7px;font-size:15px}
-button{background:#17365d;color:white;border:0;padding:13px;border-radius:7px;margin-top:15px;width:100%;font-weight:bold;font-size:15px}
+h2{text-align:center;color:#17365d}
 .gold{color:#b38a32}
+label{display:block;font-weight:bold;margin-top:16px}
+input,textarea,select{width:100%;padding:12px;margin-top:7px;border:1px solid #ccd3dc;border-radius:7px;font-size:16px}
+button{width:100%;padding:14px;margin-top:13px;border:0;border-radius:7px;background:#17365d;color:white;font-weight:bold;font-size:15px}
+button:disabled{opacity:.5}
 canvas{width:100%;margin-top:18px;border-radius:8px}
-#caption{white-space:pre-wrap;background:#f3f5f8;padding:12px;margin-top:12px}
+#status{margin-top:15px;text-align:center;color:#17365d}
+#caption{background:#f2f5f8;padding:14px;white-space:pre-wrap;line-height:1.5;margin-top:10px}
 </style>
 </head>
 <body>
 <main>
 <h2>Z ATTORNEYS <span class="gold">& CONSULTANT</span></h2>
-<p style="text-align:center">Professional Legal Social Media Post Generator</p>
+<p style="text-align:center">AI Legal Social Media Post Generator</p>
 
-<label>Post language</label>
+<label>Post language / Lugha</label>
 <select id="lang">
 <option value="English">English</option>
 <option value="Kiswahili">Kiswahili</option>
 </select>
 
-<label>Legal topic</label>
-<input id="topic" placeholder="Example: Land ownership in Zanzibar">
+<label>Legal topic / Mada ya sheria</label>
+<input id="topic" placeholder="Example: Land Ownership in Zanzibar">
 
-<label>Verified legal information</label>
-<textarea id="details" rows="5" placeholder="Enter the legal points you have verified under Zanzibar law..."></textarea>
+<label>Legal information / Maelezo ya kisheria</label>
+<textarea id="details" rows="5" placeholder="Enter verified legal information here..."></textarea>
 
-<label>Call to action</label>
-<input id="cta" value="Contact us for professional legal assistance.">
+<label>Upload company logo</label>
+<input type="file" id="logo" accept="image/*">
 
 <label>Social media username</label>
 <input id="social" placeholder="@zattorneys">
 
-<label>Upload firm logo (optional)</label>
-<input type="file" id="logo" accept="image/*">
+<label>Call to action</label>
+<input id="cta" value="Contact us for professional legal assistance.">
 
-<button onclick="generate()">GENERATE POST</button>
+<button id="generate" onclick="generate()">GENERATE AI IMAGE + CAPTION</button>
+<div id="status">Ready to generate your post.</div>
 
 <canvas id="poster" width="1080" height="1350"></canvas>
 
 <button onclick="downloadPost()">DOWNLOAD POST IMAGE</button>
 <button onclick="copyCaption()">COPY CAPTION</button>
 
-<h3>Post caption</h3>
+<h3>Caption</h3>
 <div id="caption">Your caption will appear here.</div>
 </main>
 
 <script>
-let logoImage=null;
-document.getElementById("logo").onchange=e=>{
- const f=e.target.files[0];
- if(!f)return;
+const API = "https://nameless-morning-e0c1.mchokxpixel740.workers.dev";
+
+let logoImage = null;
+let generated = false;
+
+document.getElementById("logo").onchange = e => {
+ const file=e.target.files[0];
+ if(!file)return;
  const img=new Image();
  img.onload=()=>logoImage=img;
- img.src=URL.createObjectURL(f);
+ img.src=URL.createObjectURL(file);
 };
 
-function generate(){
+function loadImage(src){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=()=>resolve(img);
+  img.onerror=()=>reject(new Error("Image could not be displayed."));
+  img.src=src;
+ });
+}
+
+async function generate(){
  const topic=document.getElementById("topic").value.trim();
  const details=document.getElementById("details").value.trim();
  const lang=document.getElementById("lang").value;
  const cta=document.getElementById("cta").value;
  const social=document.getElementById("social").value;
- if(!topic||!details){alert("Please enter the topic and verified legal information.");return;}
+ const btn=document.getElementById("generate");
+ const status=document.getElementById("status");
 
- const c=document.getElementById("poster");
- const x=c.getContext("2d");
- x.fillStyle="#f5f7fa";x.fillRect(0,0,1080,1350);
- x.fillStyle="#17365d";x.fillRect(0,0,1080,230);
- x.fillStyle="#c6a04a";x.fillRect(0,225,1080,9);
-
- x.textAlign="center";
- x.fillStyle="#ffffff";x.font="bold 48px Arial";
- x.fillText("Z ATTORNEYS & CONSULTANT",540,95);
- x.font="25px Arial";x.fillText("LEGAL KNOWLEDGE • PROFESSIONAL SERVICE",540,155);
-
- if(logoImage){
-  x.drawImage(logoImage,470,255,140,140);
+ if(!topic){
+  alert("Please enter a legal topic.");
+  return;
  }
- x.fillStyle="#c6a04a";x.font="bold 32px Arial";
- x.fillText(lang==="English"?"LEGAL INSIGHT":"ELIMU YA SHERIA",540,455);
 
- x.fillStyle="#17365d";x.font="bold 58px Arial";
- wrap(x,topic,540,550,850,75);
+ btn.disabled=true;
+ status.textContent="AI is creating your photograph. Please wait...";
+ generated=false;
 
- x.fillStyle="#34445a";x.font="34px Arial";
- wrap(x,details,540,730,850,55);
+ try{
+  const response=await fetch(API,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({topic,details})
+  });
 
- x.fillStyle="#17365d";x.fillRect(0,1110,1080,240);
- x.fillStyle="#ffffff";x.font="bold 32px Arial";
- wrap(x,cta,540,1170,900,42);
- x.font="30px Arial";
- x.fillText("+255 733 183 201",540,1280);
- x.font="25px Arial";
- x.fillText(social||"Follow Z Attorneys & Consultant",540,1320);
+  const result=await response.json();
 
- const caption=lang==="English"
- ? topic+"\n\n"+details+"\n\n"+cta
- : topic+"\n\n"+details+"\n\n"+cta;
- document.getElementById("caption").textContent=
- caption+"\n\n#ZAttorneys #ZanzibarLaw #LegalAwareness #LegalServices #Zanzibar";
+  if(!response.ok) throw new Error(result.error||"AI request failed.");
+  if(!result.image) throw new Error("No image was returned.");
+
+  let photo;
+  try{
+   photo=await loadImage(result.image);
+  }catch(e){
+   photo=await loadImage(
+    result.image.replace("data:image/jpeg","data:image/png")
+   );
+  }
+
+  drawPoster(photo,topic,details,cta,social);
+  makeCaption(topic,details,cta,social,lang);
+  generated=true;
+  status.textContent="Your AI post is ready!";
+
+ }catch(error){
+  status.textContent="Error: "+error.message;
+ }finally{
+  btn.disabled=false;
+ }
 }
 
-function wrap(ctx,text,cx,y,maxWidth,lineHeight){
- let words=text.split(/\s+/),line="",lines=[];
- words.forEach(word=>{
-  let test=line?line+" "+word:word;
-  if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}
-  else line=test;
- });
- if(line)lines.push(line);
- lines.slice(0,7).forEach((l,i)=>ctx.fillText(l,cx,y+i*lineHeight));
+function drawPoster(photo,topic,details,cta,social){
+ const canvas=document.getElementById("poster");
+ const ctx=canvas.getContext("2d");
+ const W=1080,H=1350;
+
+ const scale=Math.max(W/photo.width,H/photo.height);
+ const iw=photo.width*scale;
+ const ih=photo.height*scale;
+
+ ctx.clearRect(0,0,W,H);
+ ctx.drawImage(photo,(W-iw)/2,(H-ih)/2,iw,ih);
+
+ // Light professional header
+ ctx.fillStyle="rgba(255,255,255,.94)";
+ ctx.fillRect(0,0,W,245);
+
+ ctx.fillStyle="#17365d";
+ ctx.font="bold 43px Arial";
+ ctx.textAlign="left";
+ ctx.fillText("Z ATTORNEYS & CONSULTANT",45,105);
+
+ ctx.fillStyle="#b38a32";
+ ctx.fillRect(45,125,990,7);
+
+ ctx.fillStyle="#17365d";
+ ctx.font="26px Arial";
+ ctx.fillText("LEGAL PROFESSIONAL SERVICES",45,180);
+
+ if(logoImage){
+  ctx.drawImage(logoImage,850,25,175,175);
+ }
+
+ // Topic panel
+ ctx.fillStyle="rgba(255,255,255,.91)";
+ ctx.fillRect(0,245,W,180);
+ ctx.fillStyle="#b38a32";
+ ctx.font="bold 28px Arial";
+ ctx.textAlign="center";
+ ctx.fillText("LEGAL INSIGHT",540,295);
+
+ ctx.fillStyle="#17365d";
+ ctx.font="bold 43px Arial";
+ wrap(ctx,topic,540,350,970,50);
+
+ // Legal information panel
+ ctx.fillStyle="rgba(255,255,255,.94)";
+ ctx.fillRect(0,880,W,265);
+ ctx.fillStyle="#17365d";
+ ctx.font="bold 34px Arial";
+ ctx.textAlign="left";
+ ctx.fillText("KEY INFORMATION",45,940);
+ ctx.font="29px Arial";
+ wrap(ctx,details||"Contact our office for further information.",45,1000,980,43);
+
+ // Footer
+ ctx.fillStyle="#17365d";
+ ctx.fillRect(0,1145,W,205);
+ ctx.fillStyle="#ffffff";
+ ctx.font="bold 34px Arial";
+ ctx.textAlign="center";
+ ctx.fillText(cta,540,1210);
+ ctx.font="bold 38px Arial";
+ ctx.fillText("+255 733 183 201",540,1280);
+ ctx.font="27px Arial";
+ ctx.fillText(social||"Follow Z Attorneys & Consultant",540,1325);
+}
+
+function wrap(ctx,text,x,y,maxWidth,lineHeight){
+ const words=text.split(/\s+/);
+ let line="",count=0;
+ for(const word of words){
+  const test=line?line+" "+word:word;
+  if(ctx.measureText(test).width>maxWidth&&line){
+   ctx.fillText(line,x,y+count*lineHeight);
+   count++;line=word;
+   if(count>=4)return;
+  }else line=test;
+ }
+ if(line&&count<4)ctx.fillText(line,x,y+count*lineHeight);
+}
+
+function makeCaption(topic,details,cta,social,lang){
+ const tags="#ZAttorneys #ZanzibarLaw #LegalAwareness #LegalServices #Zanzibar";
+ let caption;
+ if(lang==="Kiswahili"){
+  caption=topic+"\n\n"+details+"\n\n"+cta+
+   "\nWasiliana nasi: +255 733 183 201\n"+social+"\n\n"+tags;
+ }else{
+  caption=topic+"\n\n"+details+"\n\n"+cta+
+   "\nContact: +255 733 183 201\n"+social+"\n\n"+tags;
+ }
+ document.getElementById("caption").textContent=caption;
 }
 
 function downloadPost(){
+ if(!generated){alert("Generate a post first.");return;}
  const a=document.createElement("a");
- a.download="z-attorneys-post.png";
+ a.download="Z-Attorneys-Legal-Post.png";
  a.href=document.getElementById("poster").toDataURL("image/png");
  a.click();
 }
-function copyCaption(){
+
+async function copyCaption(){
  const text=document.getElementById("caption").textContent;
- navigator.clipboard.writeText(text).then(()=>alert("Caption copied!"))
- .catch(()=>alert("Please select and copy the caption manually."));
+ try{
+  await navigator.clipboard.writeText(text);
+  alert("Caption copied!");
+ }catch(e){
+  alert("Please select and copy the caption manually.");
+ }
 }
 </script>
 </body>
 </html>
+
